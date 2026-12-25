@@ -1,13 +1,13 @@
-<p align="center"><img src="ui/icon.svg" width="88" alt=""></p>
+<p align="center"><img src="ui/steam/icon.svg" width="88" alt=""></p>
 <h1 align="center">CarryOn</h1>
-<p align="center">Carries installed Steam games between computers on a USB drive, without downloading them again.</p>
+<p align="center">Carries installed games from Steam and Epic Games between computers on a USB drive, without downloading them again.</p>
 <p align="center"><b><a href="https://github.com/antek197810-web/carryon/releases">⬇ Download CarryOn.exe</a></b> · <a href="README.pl.md">Polski</a></p>
 
-![Choosing games and drives](docs/send-en.png)
+![Steam mode](docs/steam.png)
 
 ## Why it exists
 
-I have two gaming computers and don't want to download every game twice. Copying the folder is not enough, because Steam doesn't know the game is installed. CarryOn copies the files, checks them and adds the game to the library.
+I have two gaming computers and don't want to download every game twice. Copying the folder is not enough, because the launcher doesn't know the game is installed. CarryOn copies the files, checks them and adds the game to the library.
 
 ## How much time it saves
 
@@ -33,15 +33,19 @@ The slowest part sets the speed: the controller in the drive, the USB port or th
 
 <sub>Only the Forza time is measured (about 350 MB/s), the rest is calculated. Internet lines are taken at 94% of their speed. Sizes are the space publishers ask for ([1](https://pcrunit.com/guides/do-you-need-an-ssd-for-gaming/), [2](https://datacenterdisk.com/steam-machine-ssd/how-much-storage), [3](https://gamingnation.in/best-pc-games-under-100gb/), [4](https://nexreview.com/game-size/)); the download itself may be smaller.</sub>
 
+## Steam and Epic Games in one
+
+The program starts in Steam mode. The **Switch to Epic Games** button at the top changes the store and the look. Games from both stores fit on one drive. When you delete the last one, the program goes too.
+
+![Epic Games mode](docs/epic.png)
+
 ## How to use it
 
 1. **First computer:** start `CarryOn.exe`, select games and a drive, press **Copy to drive**.
 2. **Second computer:** start `CarryOn.exe` from the `CarryOn` folder on the drive.
 3. Open **From drive** and press **Install**.
 
-You need 64-bit Windows 10 or 11 and Steam on both computers. The program is not code-signed, so Windows may warn you: *More info → Run anyway*.
-
-![Copy progress](docs/copy-en.png)
+You need 64-bit Windows 10 or 11 and Steam or the Epic Games Launcher on both computers. The program is not code-signed, so Windows may warn you: *More info → Run anyway*.
 
 ## Good to know
 
@@ -49,13 +53,13 @@ You need 64-bit Windows 10 or 11 and Steam on both computers. The program is not
 - Game too big for one drive? It is split across several.
 - After copying, files are compared byte by byte. The original is never changed.
 - Saves kept outside the game folder (usually in Steam Cloud) and Workshop content are not included.
-- If the game was updated in the meantime, Steam downloads only the difference.
+- If the game was updated in the meantime, the launcher downloads only the difference.
 
 <details>
 <summary><b>Technical details and building</b></summary>
 
-- The program finds Steam and all its libraries by itself.
-- If the game is already on the second computer, files with the same names are replaced and mods stay. Changed files up to 32 MB go to `steamapps\carryon-backup`.
+- The program finds Steam, the Epic Games Launcher and their libraries by itself.
+- If the game is already on the second computer, files with the same names are replaced and mods stay. Changed files up to 32 MB go to `steamapps\carryon-backup`, for Epic games to `epic-carry-on-backup` next to the games.
 - Every block has a checksum, and an interrupted install never leaves a broken game behind.
 - Links (junctions, symlinks) inside the game folder are skipped, and the program tells you so.
 - Works with FAT32, exFAT and NTFS.
@@ -64,15 +68,15 @@ All you need to build it is [Go](https://go.dev) 1.25 or newer:
 
 ```
 go test ./...
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=1.5.1" -o CarryOn.exe .
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=2.0.1" -o CarryOn.exe .
 ```
 
-The package format is described in [internal/pack/format.go](internal/pack/format.go). To preview the interface on Linux or macOS, point `CARRYON_STEAM` at a Steam folder and `CARRYON_DRIVES` at a folder whose subfolders act as USB drives, then `go run .` and open the printed address.
+The package formats are described in [steampack/format.go](internal/steampack/format.go) and [epicpack/format.go](internal/epicpack/format.go). Packages made with CarryOn 1.x and Epic Carry On 1.0 still work. To preview the interface on Linux or macOS, point `CARRYON_STEAM` at a Steam folder, `CARRYON_EPIC` at a folder with `installations.jsonl`, and `CARRYON_DRIVES` at a folder whose subfolders act as USB drives, then `go run .` and open the printed address.
 
 </details>
 
 ---
 
-For Epic Games: [Epic Carry On](https://github.com/antek197810-web/epic-carry-on) · License: [GPL-3.0-or-later](LICENSE) · [Licenses of the libraries](THIRD-PARTY-LICENSES.txt)
+License: [GPL-3.0-or-later](LICENSE) · [Licenses of the libraries](THIRD-PARTY-LICENSES.txt)
 
-<sub>An independent project, not affiliated with Valve. Steam is a trademark of Valve Corporation. The Motiva Sans font is not part of the program; the copy from the installed Steam client is used. The games in the screenshots are made up.</sub>
+<sub>An independent project, not affiliated with Valve or Epic Games. Steam is a trademark of Valve Corporation, Epic Games is a trademark of Epic Games, Inc. Game covers belong to their publishers. The Motiva Sans font is not part of the program; the copy from the installed Steam client is used.</sub>

@@ -1,4 +1,4 @@
-// CarryOn carries installed Steam games between two computers on USB drives.
+// CarryOn carries installed Steam and Epic games between two computers on USB drives.
 package main
 
 import (
@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"os"
 
-	"carryon/internal/app"
+	"carryon/internal/shell"
 )
 
 //go:embed ui
@@ -29,7 +29,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	if err := run(app.New(ui, Version), *browser); err != nil {
+	if err := run(shell.New(ui, Version), *browser); err != nil {
 		showError(err)
 		os.Exit(1)
 	}

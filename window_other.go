@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"os"
 
-	"carryon/internal/app"
+	"carryon/internal/shell"
 )
 
 // On other systems the program only serves the interface, for development.
-func run(a *app.App, _ bool) error {
-	url, err := a.Listen()
+func run(s *shell.Shell, _ bool) error {
+	url, err := s.Listen()
 	if err != nil {
 		return err
 	}

@@ -19,8 +19,8 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
-	"carryon/internal/app"
 	"carryon/internal/drives"
+	"carryon/internal/shell"
 )
 
 const title = "CarryOn"
@@ -57,7 +57,7 @@ var (
 	forceClose bool
 )
 
-func run(a *app.App, forceBrowser bool) error {
+func run(s *shell.Shell, forceBrowser bool) error {
 	_ = os.MkdirAll(dataDir(""), 0o755)
 	if leaveStick() {
 		return nil
@@ -68,26 +68,36 @@ func run(a *app.App, forceBrowser bool) error {
 		if focusExisting() {
 			return nil
 		}
-		a.Second = true
+		s.Steam.Second, s.Epic.Second = true, true
 	}
-	old, _ := windows.UTF16PtrFromString(`Local\WalizkaSingleInstance`)
-	if h, err := windows.OpenMutex(windows.SYNCHRONIZE, false, old); err == nil {
-		windows.CloseHandle(h)
-		a.Second = true // the old version is open and may be in the middle of an install
-	}
-	a.Pick = pickFolder
-	url, err := a.Listen()
+	// The programs this one replaces may be open and in the middle of an install.
+	s.Steam.Second = s.Steam.Second || running(`Local\WalizkaSingleInstance`)
+	s.Epic.Second = s.Epic.Second || running(`Local\EpicCarryOnSingleInstance`)
+	s.Steam.Pick = func() string { return pickFolder("Steam / SteamLibrary") }
+	s.Epic.Pick = func() string { return pickFolder("Epic Games") }
+	url, err := s.Listen()
 	if err != nil {
 		return err
 	}
 	if !forceBrowser {
 		if v, err := webviewloader.GetInstalledVersion(); err == nil && v != "" {
-			if window(a, url) {
+			if window(s, url) {
 				return nil
 			}
 		}
 	}
-	return browse(a, url)
+	return browse(s, url)
+}
+
+// running reports whether a program that holds the given mutex is open.
+func running(mutex string) bool {
+	name, _ := windows.UTF16PtrFromString(mutex)
+	h, err := windows.OpenMutex(windows.SYNCHRONIZE, false, name)
+	if err != nil {
+		return false
+	}
+	windows.CloseHandle(h)
+	return true
 }
 
 // leaveStick handles a start from a USB drive. That drive may have to be swapped for the next one
@@ -149,7 +159,7 @@ func scale(v int) int {
 }
 
 // window shows the interface in a WebView2 window. It returns false when that isn't possible.
-func window(a *app.App, url string) bool {
+func window(s *shell.Shell, url string) bool {
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF171D25") // no white flash
 	sw, _, _ := pGetSystemMetrics.Call(0)
 	sh, _, _ := pGetSystemMetrics.Call(1)
@@ -168,18 +178,14 @@ func window(a *app.App, url string) bool {
 		return false
 	}
 	mainWindow = uintptr(w.Window())
-	dark, caption, text := uint32(1), uint32(0x00251D17), uint32(0x00A0988F) // COLORREF is 0x00BBGGRR
-	dwm(20, &dark)
-	dwm(35, &caption)
-	dwm(36, &text)
-	dwm(34, &caption)
+	paint("steam")
 	w.SetSize(min(scale(940), int(sw)), min(scale(600), int(sh)), webview2.HintMin)
 
 	oldProc, _, _ = pSetWindowLongPtr.Call(mainWindow, ^uintptr(3) /* GWLP_WNDPROC */, windows.NewCallback(
 		func(h, msg, wp, lp uintptr) uintptr {
 			switch msg {
 			case wmClose:
-				if !forceClose && a.Busy() {
+				if !forceClose && s.Busy() {
 					w.Eval("window.askQuit && window.askQuit()")
 					return 0
 				}
@@ -196,9 +202,22 @@ func window(a *app.App, url string) bool {
 		forceClose = true
 		pPostMessage.Call(mainWindow, wmClose, 0, 0)
 	})
+	_ = w.Bind("nativeTheme", paint)
 	w.Navigate(url)
 	w.Run()
 	return true
+}
+
+// paint gives the title bar the colour of the open half of the interface.
+func paint(store string) {
+	dark, caption, text := uint32(1), uint32(0x00251D17), uint32(0x00A0988F) // COLORREF is 0x00BBGGRR
+	if store == "epic" {
+		caption, text = 0x001C1818, 0x00AEACAC
+	}
+	dwm(20, &dark)
+	dwm(35, &caption)
+	dwm(36, &text)
+	dwm(34, &caption)
 }
 
 func dwm(attr uintptr, v *uint32) {
@@ -208,7 +227,7 @@ func dwm(attr uintptr, v *uint32) {
 }
 
 // browse is the fallback for computers without the WebView2 runtime.
-func browse(a *app.App, url string) error {
+func browse(s *shell.Shell, url string) error {
 	started := false
 	if edge := edgePath(); edge != "" {
 		started = exec.Command(edge, "--app="+url, "--user-data-dir="+dataDir("edge"),
@@ -219,7 +238,7 @@ func browse(a *app.App, url string) error {
 			return err
 		}
 	}
-	for a.Idle() < 25*time.Second {
+	for s.Idle() < 25*time.Second {
 		time.Sleep(time.Second)
 	}
 	return nil
@@ -252,14 +271,14 @@ type browseInfo struct {
 }
 
 // pickFolder shows the system folder dialog and returns "" when it was cancelled.
-func pickFolder() string {
+func pickFolder(title string) string {
 	out := make(chan string, 1)
 	go func() {
 		runtime.LockOSThread() // a dialog needs its own single-threaded apartment
 		_ = windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
 		defer windows.CoUninitialize()
 		var name, path [windows.MAX_PATH]uint16
-		t, _ := windows.UTF16PtrFromString("Steam / SteamLibrary")
+		t, _ := windows.UTF16PtrFromString(title)
 		bi := browseInfo{owner: mainWindow, displayName: &name[0], title: t, flags: 0x1 | 0x40 | 0x200}
 		id, _, _ := pBrowseForFolder.Call(uintptr(unsafe.Pointer(&bi)))
 		if id == 0 {
