@@ -4,6 +4,8 @@
 
 ![Choosing games and drives](docs/send-en.png)
 
+**[Download CarryOn.exe](https://github.com/antek197810-web/carryon/releases)** · For Epic Games there is [Epic Carry On](https://github.com/antek197810-web/epic-carry-on).
+
 <!-- why -->
 ## Why it exists
 

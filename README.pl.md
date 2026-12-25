@@ -4,6 +4,8 @@
 
 ![Wybór gier i nośników](docs/send-pl.png)
 
+**[Pobierz CarryOn.exe](https://github.com/antek197810-web/carryon/releases)** · Wersja dla Epic Games: [Epic Carry On](https://github.com/antek197810-web/epic-carry-on).
+
 <!-- why -->
 ## Dlaczego powstał
 
