@@ -1,0 +1,25 @@
+#pragma code_page(65001)
+1 ICON "carryon.ico"
+1 24 "carryon.manifest"
+1 VERSIONINFO
+FILEVERSION 1,5,1,0
+PRODUCTVERSION 1,5,1,0
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "CarryOn"
+      VALUE "ProductName", "CarryOn"
+      VALUE "OriginalFilename", "CarryOn.exe"
+      VALUE "FileVersion", "1.5.1"
+      VALUE "ProductVersion", "1.5.1"
+      VALUE "LegalCopyright", "GPL-3.0-or-later"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

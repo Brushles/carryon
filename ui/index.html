@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarryOn</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="api/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="icon.svg" alt="" width="30" height="30">
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-send" data-tab="send"></button>
+    <button role="tab" id="tab-receive" data-tab="receive"></button>
+    <i id="tab-line"></i>
+  </nav>
+  <div class="top-right">
+    <button class="units" id="units" role="switch"><i></i><span>Mb/s</span><span>MB/s</span></button>
+    <button class="quiet lang" id="lang"></button>
+  </div>
+</header>
+<main id="main"></main>
+<footer class="bottom"><div><button id="folder"></button></div><button class="quiet" id="foot-job" hidden></button><span id="foot-right"></span></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="modal"></dialog>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
