@@ -29,7 +29,7 @@ I have two gaming computers and don't want to download every game twice. Copying
 
 USB times are for one copy. A complete move takes two: onto the drive and off it.
 
-The slowest part sets the speed: the controller in the drive, the USB port or the disk in the computer. An SSD on USB 3 works best. Cheap sticks and USB 2.0 ports are much slower.
+The slowest part sets the speed: the controller in the drive, the USB port or the disk in the computer. An SSD or high-end usb sticks on USB 3 works best. Cheap sticks and USB 2.0 ports are much slower.
 
 <sub>Only the Forza time is measured (about 350 MB/s), the rest is calculated. Internet lines are taken at 94% of their speed. Sizes are the space publishers ask for ([1](https://pcrunit.com/guides/do-you-need-an-ssd-for-gaming/), [2](https://datacenterdisk.com/steam-machine-ssd/how-much-storage), [3](https://gamingnation.in/best-pc-games-under-100gb/), [4](https://nexreview.com/game-size/)); the download itself may be smaller.</sub>
 
