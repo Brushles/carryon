@@ -7,7 +7,7 @@
 
 ## Why it exists
 
-I have two gaming computers and don't want to download every game twice. Copying the folder is not enough, because the launcher doesn't know the game is installed. CarryOn copies the files, checks them and adds the game to the library.
+Friend also bought that game buy has slow ahhh Ethernet? Just hand him a drive and **CarryOn** App. Copying the folder is not enough, because the launcher doesn't know the game is installed. CarryOn copies the files, checks them and adds the game to the library.
 
 ## How much time it saves
 
