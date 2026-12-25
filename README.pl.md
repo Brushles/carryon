@@ -1,7 +1,7 @@
 <p align="center"><img src="ui/steam/icon.svg" width="88" alt=""></p>
 <h1 align="center">CarryOn</h1>
 <p align="center">Przenosi zainstalowane gry ze Steam i Epic Games między komputerami na dysku USB, bez pobierania ich od nowa.</p>
-<p align="center"><b><a href="https://github.com/antek197810-web/carryon/releases">⬇ Pobierz CarryOn.exe</a></b> · <a href="README.md">English</a></p>
+<p align="center"><b><a href="https://github.com/Brushles/carryon/releases">⬇ Pobierz CarryOn.exe</a></b> · <a href="README.md">English</a></p>
 
 ![Tryb Steam](docs/steam.png)
 

@@ -1,7 +1,7 @@
 <p align="center"><img src="ui/steam/icon.svg" width="88" alt=""></p>
 <h1 align="center">CarryOn</h1>
 <p align="center">Carries installed games from Steam and Epic Games between computers on a USB drive, without downloading them again.</p>
-<p align="center"><b><a href="https://github.com/antek197810-web/carryon/releases">⬇ Download CarryOn.exe</a></b> · <a href="README.pl.md">Polski</a></p>
+<p align="center"><b><a href="https://github.com/Brushles/carryon/releases">⬇ Download CarryOn.exe</a></b> · <a href="README.pl.md">Polski</a></p>
 
 ![Steam mode](docs/steam.png)
 
