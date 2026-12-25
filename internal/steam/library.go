@@ -41,9 +41,11 @@ type Game struct {
 	Size       int64  `json:"size"`
 	BuildID    string `json:"buildid"`
 	NeedUpdate bool   `json:"needUpdate"`
-	Busy       bool   `json:"busy"`     // Steam is updating/validating it right now
-	Complete   bool   `json:"complete"` // fully installed
-	Manifest   string `json:"-"`        // path of the .acf file
+	Busy       bool   `json:"busy"`       // Steam is updating/validating it right now
+	Complete   bool   `json:"complete"`   // fully installed
+	Manifest   string `json:"-"`          // path of the .acf file
+	Played     int64  `json:"played"`     // seconds, 0 when unknown
+	LastPlayed int64  `json:"lastPlayed"` // Unix time, 0 when unknown
 }
 
 // Dir is the folder with the game's files.

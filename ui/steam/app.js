@@ -3,7 +3,7 @@
 /* ---------- small helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let T = TEXT.pl, LANG = 'pl';
+let T = TEXT.en, LANG = 'en';
 const count = (n, forms) => `${n.toLocaleString(LANG)}\u00a0${plural[LANG](n, forms)}`;
 const RESERVE = 56 * 2 ** 20; // what the engine leaves free on every drive
 
@@ -68,6 +68,7 @@ const ENTER = {
   card: () => [{ opacity: 0, transform: 'translateX(22px)' }, 280],
   rise: () => [{ opacity: 0, transform: 'translateY(14px)' }, 340],
   art: () => [{ opacity: 0, transform: 'scale(.86)' }, 420],
+  menu: () => [{ opacity: 0, transform: 'translateY(-6px)' }, 150],
   fade: () => [{ opacity: 0 }, 900],
   pop: () => [{ opacity: 0, transform: 'scale(.2)' }, 460, 'cubic-bezier(.3,1.7,.5,1)'],
 };
@@ -145,7 +146,7 @@ const S = {
   tab: 'send', games: [], libraries: [], steam: '', settings: {}, version: '',
   drives: [], packages: [], allDrives: false,
   picked: new Set(), pickedDrives: [], touchedDrives: false, packs: new Set(), touchedPacks: false, library: '',
-  query: '', sort: 'name', job: null, jobView: false, loaded: false,
+  query: '', menu: '', job: null, jobView: false, loaded: false,
 };
 const driveId = d => d.path + '|' + d.serial;
 const driveName = d => `${d.label || T.noLabel} (${short(d.path)})`;
@@ -155,7 +156,7 @@ const active = j => !!j && !['done', 'error', 'cancelled'].includes(j.state);
 async function loadState() {
   const r = await (await fetch('api/state')).json();
   Object.assign(S, { games: r.games, libraries: r.libraries, steam: r.steam, settings: r.settings, version: r.version, loaded: true });
-  LANG = r.settings.lang || (/^pl/i.test(navigator.language) ? 'pl' : 'en');
+  LANG = r.settings.lang in LANGUAGES ? r.settings.lang : 'en';
   T = TEXT[LANG];
   document.documentElement.lang = LANG;
   for (const id of [...S.picked]) if (!S.games.some(g => g.appid === id && usable(g))) S.picked.delete(id);
@@ -195,7 +196,8 @@ function frame() {
     b.textContent = T[b.dataset.tab];
     b.setAttribute('aria-selected', String(!S.jobView && S.tab === b.dataset.tab));
   }
-  $('#lang').textContent = T.langName;
+  $('#lang').textContent = LANGUAGES[LANG];
+  langMenu();
   $('#units').title = T.units;
   $('#units').setAttribute('aria-label', T.unitsShort);
   $('#units').setAttribute('aria-checked', String(!!S.settings.bytes));
@@ -232,6 +234,53 @@ function render() {
 const empty = (h, p, extra = '') => `<div class="empty" data-key="empty" data-enter="rise"><h2>${h}</h2><p>${p}</p>${extra}</div>`;
 const toggle = (key, on, label, hint) => `<button class="switch" role="switch" aria-checked="${on}" data-do="toggle" data-id="${key}" data-key="t-${key}"><span>${label}<small>${hint}</small></span><i></i></button>`;
 
+/* ---------- sorting ---------- */
+const ARROW = '<svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+const SORT = { name: null, size: g => g.size, last: g => g.lastPlayed, time: g => g.played };
+// An order the launcher has no data for can't be chosen.
+const sortable = k => k === 'name' || k === 'size' || S.games.some(g => SORT[k](g) > 0);
+const sortBy = () => { const k = S.settings[STORE + 'Sort']; return k in SORT && sortable(k) ? k : 'name'; };
+function sortMenu(by) {
+  const name = { name: T.sortName, size: T.sortSize, last: T.sortLast, time: T.sortTime };
+  const rows = Object.keys(SORT).map(k => `<button role="menuitemradio" tabindex="-1" data-do="sort" data-id="${k}" data-key="s-${k}" aria-checked="${k === by}" ${sortable(k) ? '' : 'aria-disabled="true"'}><span>${name[k]}${sortable(k) ? '' : `<small>${T.sortNoData}</small>`}</span>${k === by ? CHECK : ''}</button>`).join('');
+  return `<span class="pick" data-key="pick"><button id="sort" data-do="menu" aria-haspopup="menu" aria-expanded="${S.menu === 'sort'}" aria-label="${T.sort}: ${name[by]}" title="${T.sort}"><span>${name[by]}</span>${ARROW}</button>${S.menu === 'sort' ? `<span class="menu" role="menu" aria-label="${T.sort}" data-key="menu" data-enter="menu">${rows}</span>` : ''}</span>`;
+}
+// Opens the list of a button ('sort' or 'lang'), or closes the open one with ''.
+function setMenu(menu, focus = true) {
+  const was = S.menu;
+  if (was === menu) return;
+  S.menu = menu;
+  render();
+  if (focus) $(menu ? '.menu [aria-checked=true]' : '#' + was)?.focus({ focusVisible: false });
+}
+function langMenu() {
+  const b = $('#lang'), open = S.menu === 'lang';
+  b.title = T.language; b.setAttribute('aria-label', `${T.language}: ${LANGUAGES[LANG]}`); b.setAttribute('aria-expanded', open);
+  if (open === !!b.nextElementSibling) return;
+  if (!open) return b.nextElementSibling.remove();
+  b.insertAdjacentHTML('afterend', `<span class="menu" role="menu" aria-label="${T.language}" data-enter="menu">${Object.entries(LANGUAGES).map(([k, name]) =>
+    `<button role="menuitemradio" tabindex="-1" lang="${k}" data-do="lang" data-id="${k}" aria-checked="${k === LANG}"><span>${name}</span>${k === LANG ? CHECK : ''}</button>`).join('')}</span>`);
+  enter(b.nextElementSibling);
+}
+function day(t) {
+  const start = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()), at = new Date(t * 1000), now = new Date();
+  const ago = Math.round((start(now) - start(at)) / 864e5);
+  if (ago <= 0) return T.today;
+  if (ago === 1) return T.yesterday;
+  return at.toLocaleDateString(LANG, { day: 'numeric', month: 'short', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+}
+function hours(s) {
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}\u00a0min`;
+  const h = s / 3600;
+  return `${h.toLocaleString(LANG, { maximumFractionDigits: h < 100 ? 1 : 0 })}\u00a0${T.hour}`;
+}
+// The value the games are sorted by, next to the size.
+function playedNote(g, by) {
+  if (by === 'last') return ` · ${g.lastPlayed ? day(g.lastPlayed) : T.noPlay}`;
+  if (by === 'time') return ` · ${g.played ? hours(g.played) : T.noPlay}`;
+  return '';
+}
+
 /* ---------- send ---------- */
 // Mirrors the engine: a game goes whole onto the fullest drive that can take it, otherwise it
 // fills the selected drives one after another.
@@ -255,12 +304,13 @@ function plan(games, drives) {
 function sendView() {
   const q = S.query.trim().toLocaleLowerCase(LANG);
   let games = S.games.filter(g => !q || g.name.toLocaleLowerCase(LANG).includes(q));
-  games = [...games].sort(S.sort === 'size' ? (a, b) => b.size - a.size : (a, b) => a.name.localeCompare(b.name, LANG));
+  const by = sortBy();
+  games = [...games].sort((a, b) => (SORT[by] ? SORT[by](b) - SORT[by](a) : 0) || a.name.localeCompare(b.name, LANG));
   const tiles = games.map(g => {
     const note = g.busy ? T.busy : !g.complete ? T.incomplete : g.needUpdate ? T.oldBuild : '';
     return `<button class="tile" data-enter="tile" data-do="game" data-id="${g.appid}" data-key="g-${g.appid}" aria-pressed="${S.picked.has(g.appid)}" ${usable(g) ? '' : 'aria-disabled="true"'} title="${esc(g.name)}">
       ${cover(g.appid, g.name)}<span class="tick">${CHECK}</span></span>
-      <span class="name">${esc(g.name)}</span><span class="meta ${note ? 'warn' : ''}">${note || size(g.size)}</span></button>`;
+      <span class="name">${esc(g.name)}</span><span class="meta ${note ? 'warn' : ''}">${note || size(g.size) + playedNote(g, by)}</span></button>`;
   }).join('');
   const picked = S.games.filter(g => S.picked.has(g.appid));
   const total = picked.reduce((a, g) => a + g.size, 0);
@@ -282,7 +332,7 @@ function sendView() {
   return `<section class="content" data-key="send">
     <div class="tools"><input id="q" type="search" placeholder="${T.search}" aria-label="${T.search}" value="${esc(S.query)}" spellcheck="false">
       <button class="quiet round" data-do="refresh" title="${T.refresh}" aria-label="${T.refresh}">${REFRESH}</button>
-      <label for="sort">${T.sort}</label><select id="sort"><option value="name" ${S.sort === 'name' ? 'selected' : ''}>${T.sortName}</option><option value="size" ${S.sort === 'size' ? 'selected' : ''}>${T.sortSize}</option></select></div>
+      <span class="label">${T.sort}</span>${sortMenu(by)}</div>
     <div class="scroll">${tiles ? `<div class="grid" data-key="grid">${tiles}</div>` : S.games.length ? empty(T.noMatch, '') : empty(T.noGames, T.noGamesHint)}</div></section>
   <aside class="side" data-key="side-send" data-enter="side"><div class="side-scroll">
       <section><h2>${T.drives}</h2>${cards || empty(T.noDrives, T.noDrivesHint)}${allLink()}</section>
@@ -353,8 +403,8 @@ function jobSkeleton(j) {
   const ended = !active(j), hold = ['paused', 'needDrive'].includes(j.state);
   const what = {
     preparing: T.preparing, paused: T.paused, finishing: T.finishing, closeSteam: T.finishing, needDrive: T.waiting,
-    verifying: `${T.verifying} ${where}${j.part > 1 ? `, ${T.part.toLocaleLowerCase(LANG)} ${j.part}` : ''}`,
-    copying: `${j.kind === 'send' ? T.copyTo : T.copyFrom} ${where}${j.part > 1 || g.parts.length ? `, ${T.part.toLocaleLowerCase(LANG)} ${j.part}` : ''}`,
+    verifying: `${T.verifying} ${where}${j.part > 1 ? `, ${(T.partIn || T.part.toLocaleLowerCase(LANG))} ${j.part}` : ''}`,
+    copying: `${j.kind === 'send' ? T.copyTo : T.copyFrom} ${where}${j.part > 1 || g.parts.length ? `, ${(T.partIn || T.part.toLocaleLowerCase(LANG))} ${j.part}` : ''}`,
     done: `${j.kind === 'verify' ? T.doneCheck : j.kind === 'receive' ? T.doneRecv : j.verified ? T.doneSendOk : T.doneSend} ${T.doneIn} ${time(j.elapsed)}`, error: T.failed, cancelled: T.cancelled,
   }[j.state];
   const many = j.games.length > 1;
@@ -402,7 +452,7 @@ function ask(j) {
   const byDrive = new Map();
   for (const x of j.games) for (const p of x.parts) {
     const k = `${p.label || T.noLabel} (${short(p.drive)})`;
-    byDrive.set(k, [...(byDrive.get(k) || []), x.name + (x.parts.length > 1 ? ` (${T.part.toLocaleLowerCase(LANG)} ${p.n})` : '')]);
+    byDrive.set(k, [...(byDrive.get(k) || []), x.name + (x.parts.length > 1 ? ` (${(T.partIn || T.part.toLocaleLowerCase(LANG))} ${p.n})` : '')]);
   }
   const note = j.verified ? T.sentOk : j.verify ? T.sentUnchecked : '';
   return `${note ? `<p class="where ${j.verified ? 'good' : ''}">${note}</p>` : ''}${j.skipped ? `<div class="ask"><p style="margin:0">${T.skippedNote(j.skipped)}</p></div>` : ''}<div class="where">${[...byDrive].map(([d, n]) => `<div><b>${esc(d)}</b>: ${n.map(esc).join(', ')}</div>`).join('')}</div>
@@ -538,6 +588,21 @@ const ACT = {
   },
   pack(id) { S.touchedPacks = true; toggleIn(S.packs, id); render(); },
   library(id) { S.library = id; render(); },
+  menu: () => setMenu(S.menu === 'sort' ? '' : 'sort'),
+  langs: () => setMenu(S.menu === 'lang' ? '' : 'lang'),
+  sort(id, el) {
+    if (el.getAttribute('aria-disabled') === 'true') return;
+    save({ [STORE + 'Sort']: id }).catch(() => {});
+    glide(() => setMenu(''));
+  },
+  lang(id) {
+    LANG = id; T = TEXT[id];
+    document.documentElement.lang = id;
+    save({ lang: id }).catch(() => {});
+    shape = '';
+    setMenu('');
+    if (S.jobView) jobRender();
+  },
   toggle(id) { save({ [id]: !S.settings[id] }); render(); },
   all() { S.allDrives = !S.allDrives; return loadDrives(true); }, // hidden disks also lose their selection
   async refresh(_, el) {
@@ -585,12 +650,21 @@ const ACT = {
   async restart(_, el) { el.disabled = true; await post('api/steam/restart'); },
 };
 document.addEventListener('click', e => {
+  if (S.menu && e.target.closest('.pick') !== $('.menu').parentElement) setMenu('', false);
   const b = e.target.closest('[data-do]');
   if (b && !b.disabled) Promise.resolve(ACT[b.dataset.do](b.dataset.id, b)).catch(() => {});
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.query = e.target.value; glide(render); }
-  if (e.target.id === 'sort') { S.sort = e.target.value; glide(render); }
+});
+addEventListener('blur', () => setMenu('', false));
+document.addEventListener('keydown', e => {
+  const pick = e.target.closest?.('.pick');
+  if (!S.menu) { if (pick && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setMenu(pick.querySelector('button').id); } return; }
+  if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') e.preventDefault(); return setMenu(''); }
+  const rows = [...document.querySelectorAll('.menu button')], at = rows.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); rows.at(to % rows.length).focus(); }
 });
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('keydown', e => { if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) { e.preventDefault(); if (!S.jobView) ACT.refresh(); } });
@@ -608,13 +682,6 @@ $('#units').onclick = () => {
   save({ bytes: !S.settings.bytes }).catch(() => {});
   frame();
   if (S.jobView && S.job) jobNumbers(S.job);
-};
-$('#lang').onclick = () => {
-  LANG = LANG === 'pl' ? 'en' : 'pl'; T = TEXT[LANG];
-  document.documentElement.lang = LANG;
-  save({ lang: LANG });
-  frame(); shape = '';
-  if (S.jobView) jobRender(); else render();
 };
 // Called by the window when someone closes it during a transfer.
 const stopText = () => S.job?.kind === 'verify' || S.job?.canSkip ? T.stopCheck : S.job?.kind === 'send' ? T.stopSend : T.stopReceive;

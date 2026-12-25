@@ -12,6 +12,8 @@ type Settings struct {
 	Steam      string `json:"steam"`      // Steam or library folder given by hand
 	EpicFolder string `json:"epicFolder"` // folder for Epic games given by hand
 	Lang       string `json:"lang"`
+	SteamSort  string `json:"steamSort"` // order of the games: name, size, last or time
+	EpicSort   string `json:"epicSort"`
 	Bytes      bool   `json:"bytes"` // show speeds in bytes instead of bits
 	Compress   bool   `json:"compress"`
 	WithApp    bool   `json:"withApp"`

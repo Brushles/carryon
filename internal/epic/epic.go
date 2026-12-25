@@ -65,15 +65,17 @@ type Record struct {
 
 // Game is an installed base game with its add-ons.
 type Game struct {
-	ID       string   `json:"appid"`
-	Name     string   `json:"name"`
-	Dir      string   `json:"dir"`
-	Version  string   `json:"version"`
-	Size     int64    `json:"size"` // -1 while it is being measured
-	Complete bool     `json:"complete"`
-	Records  []Record `json:"-"`
-	Tall     string   `json:"-"` // artwork: an address, or a file on this computer
-	Wide     string   `json:"-"`
+	ID         string   `json:"appid"`
+	Name       string   `json:"name"`
+	Dir        string   `json:"dir"`
+	Version    string   `json:"version"`
+	Size       int64    `json:"size"` // -1 while it is being measured
+	Complete   bool     `json:"complete"`
+	Records    []Record `json:"-"`
+	Played     int64    `json:"played"`     // seconds, 0 when unknown
+	LastPlayed int64    `json:"lastPlayed"` // Unix time, 0 when unknown
+	Tall       string   `json:"-"`          // artwork: an address, or a file on this computer
+	Wide       string   `json:"-"`
 }
 
 func (g Game) InstallDir() string { return filepath.Base(g.Dir) }

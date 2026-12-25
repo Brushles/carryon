@@ -7,8 +7,8 @@ const TEXT = {
   pl: {
     mode: 'Zmień na Epic Games', removeApp: 'Usuń też program z nośnika, żeby nie został żaden ślad', keepsApp: 'Program CarryOn zostanie na nośniku, bo są tam jeszcze inne gry.',
     otherBusy: s => `${s}: trwa kopiowanie`, otherPacks: (s, n) => `Gry ${s === 'Epic' ? 'z Epic' : 'ze Steam'} na nośnikach: ${n}`, otherShow: 'Pokaż',
-    send: 'Na nośnik', receive: 'Z nośnika', folder: 'Zmień folder Steam', langName: 'English', units: 'Prędkość w bitach (Mb/s, Gb/s) albo bajtach (MB/s, GB/s)', unitsShort: 'Prędkość w bajtach na sekundę',
-    search: 'Szukaj gry', sortName: 'Nazwa', sortSize: 'Rozmiar', sort: 'Sortuj', refresh: 'Odśwież',
+    send: 'Na nośnik', receive: 'Z nośnika', folder: 'Zmień folder Steam', language: 'Język', units: 'Prędkość w bitach (Mb/s, Gb/s) albo bajtach (MB/s, GB/s)', unitsShort: 'Prędkość w bajtach na sekundę',
+    search: 'Szukaj gry', sortName: 'Nazwa', sortSize: 'Rozmiar', sortLast: 'Ostatnio uruchamiane', sortTime: 'Czas w grze', sortNoData: 'Brak danych na tym komputerze', noPlay: 'brak danych', today: 'dzisiaj', yesterday: 'wczoraj', hour: 'godz.', sort: 'Sortuj', refresh: 'Odśwież',
     games: ['gra', 'gry', 'gier'], files: ['plik', 'pliki', 'plików'], libs: ['biblioteka', 'biblioteki', 'bibliotek'],
     drives: 'Nośniki', options: 'Opcje', allDrives: 'Pokaż dyski wewnętrzne', hideDrives: 'Ukryj dyski wewnętrzne', free: 'wolne', of: 'z',
     noLabel: 'Dysk', compress: 'Kompresja', compressHint: 'Mniej miejsca, szybciej na wolnym pendrivie',
@@ -62,8 +62,8 @@ const TEXT = {
   en: {
     mode: 'Switch to Epic Games', removeApp: 'Also remove the program, so nothing is left on the drive', keepsApp: 'CarryOn stays on the drive, because other games are still there.',
     otherBusy: s => `${s}: a transfer is running`, otherPacks: (s, n) => `${s} games on the drives: ${n}`, otherShow: 'Show',
-    send: 'To drive', receive: 'From drive', folder: 'Change the Steam folder', langName: 'Polski', units: 'Speed in bits (Mb/s, Gb/s) or bytes (MB/s, GB/s)', unitsShort: 'Speed in bytes per second',
-    search: 'Search games', sortName: 'Name', sortSize: 'Size', sort: 'Sort', refresh: 'Refresh',
+    send: 'To drive', receive: 'From drive', folder: 'Change the Steam folder', language: 'Language', units: 'Speed in bits (Mb/s, Gb/s) or bytes (MB/s, GB/s)', unitsShort: 'Speed in bytes per second',
+    search: 'Search games', sortName: 'Name', sortSize: 'Size', sortLast: 'Last played', sortTime: 'Play time', sortNoData: 'No data on this computer', noPlay: 'no data', today: 'today', yesterday: 'yesterday', hour: 'h', sort: 'Sort', refresh: 'Refresh',
     games: ['game', 'games'], files: ['file', 'files'], libs: ['library', 'libraries'],
     drives: 'Drives', options: 'Options', allDrives: 'Show internal disks', hideDrives: 'Hide internal disks', free: 'free', of: 'of',
     noLabel: 'Drive', compress: 'Compression', compressHint: 'Takes less space, faster on slow sticks',

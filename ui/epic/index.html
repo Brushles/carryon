@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19,7 +19,7 @@
   <div class="top-right">
     <button id="mode"></button>
     <button class="units" id="units" role="switch"><i></i><span>Mb/s</span><span>MB/s</span></button>
-    <button class="ghost" id="lang"></button>
+    <span class="pick"><button class="ghost" id="lang" data-do="langs" aria-haspopup="menu"></button></span>
   </div>
 </header>
 <main id="main"></main>
@@ -33,6 +33,12 @@
 <script src="icons.js"></script>
 <script src="i18n.js"></script>
 <script src="../switch.js"></script>
+<script src="../lang/lang.js"></script>
+<script src="../lang/de.js"></script>
+<script src="../lang/es.js"></script>
+<script src="../lang/fr.js"></script>
+<script src="../lang/pt.js"></script>
+<script src="../lang/zh.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

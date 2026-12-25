@@ -223,8 +223,10 @@ func (a *App) getState(w http.ResponseWriter, r *http.Request) {
 		f, t := drives.Space(l.Path)
 		views = append(views, libraryView{l.Path, f, t})
 	}
+	games := steam.Games(libs)
+	steam.AddPlayed(in, games)
 	reply(w, map[string]any{
-		"version": a.Version, "steam": in.Root, "libraries": views, "games": steam.Games(libs), "settings": a.settings.Get(),
+		"version": a.Version, "steam": in.Root, "libraries": views, "games": games, "settings": a.settings.Get(),
 	})
 }
 

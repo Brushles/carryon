@@ -237,6 +237,7 @@ func (a *App) getState(w http.ResponseWriter, r *http.Request) {
 		f, t := space(p)
 		views = append(views, libraryView{p, f, t, ok})
 	}
+	e.Install.AddPlayed(e.Games)
 	measuring := a.sizes.fill(e.Games, 900*time.Millisecond)
 	reply(w, map[string]any{
 		"version": a.Version, "launcher": e.Install.Kind, "libraries": views, "games": e.Games, "measuring": measuring,
