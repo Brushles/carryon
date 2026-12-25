@@ -13,7 +13,7 @@ I have two gaming computers and don't want to download every game twice. Copying
 
 **Forza Horizon 6 (167 GB) copies in about 8 minutes with a SATA SSD on USB.** Downloading it takes about 24 minutes at 1 Gb/s and almost 4 hours at 100 Mb/s.
 
-| Game | Size | 🔌 USB drive | 🌐 1 Gb/s | 🌐 300 Mb/s | 🌐 100 Mb/s |
+| Game | Size | 🔌 USB drive (3,2-4 Gb/s) | 🌐 1 Gb/s | 🌐 300 Mb/s | 🌐 100 Mb/s |
 |:--|--:|--:|--:|--:|--:|
 | Forza Horizon 6 | 167 GB | **8 min** | 24 min | 1 h 20 | 3 h 55 |
 | Call of Duty: Black Ops 7 | 161 GB | **8 min** | 23 min | 1 h 15 | 3 h 50 |
@@ -27,11 +27,11 @@ I have two gaming computers and don't want to download every game twice. Copying
 | Cyberpunk 2077 | 70 GB | **3 min** | 10 min | 33 min | 1 h 40 |
 | Elden Ring | 60 GB | **3 min** | 9 min | 28 min | 1 h 25 |
 
-USB times are for one copy. A complete move takes two: onto the drive and off it.
+Table defines downloading speeds **from** disk such as USB drive. Download/Upload speeds may vary on external drive controller 
 
 The slowest part sets the speed: the controller in the drive, the USB port or the disk in the computer. An SSD or high-end usb sticks on USB 3 works best. Cheap sticks and USB 2.0 ports are much slower.
 
-<sub>Only the Forza time is measured (about 350 MB/s), the rest is calculated. Internet lines are taken at 94% of their speed. Sizes are the space publishers ask for ([1](https://pcrunit.com/guides/do-you-need-an-ssd-for-gaming/), [2](https://datacenterdisk.com/steam-machine-ssd/how-much-storage), [3](https://gamingnation.in/best-pc-games-under-100gb/), [4](https://nexreview.com/game-size/)); the download itself may be smaller.</sub>
+<sub>Only the Forza Horizon 6 (160GB) time is measured (about 350 MB/s), the rest is calculated. Internet lines are taken at 94% of their speed. Sizes are the space publishers ask for ([1](https://pcrunit.com/guides/do-you-need-an-ssd-for-gaming/), [2](https://datacenterdisk.com/steam-machine-ssd/how-much-storage), [3](https://gamingnation.in/best-pc-games-under-100gb/), [4](https://nexreview.com/game-size/)); the download itself may be smaller.</sub>
 
 ## Steam and Epic Games in one
 
