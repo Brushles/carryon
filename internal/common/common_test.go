@@ -54,6 +54,19 @@ func TestDefaultsAndPatch(t *testing.T) {
 	}
 }
 
+func TestDeleteIsNotRemembered(t *testing.T) {
+	d := config(t)
+	write(t, d, "CarryOn", `{"epicFolder":"","delete":true,"bytes":true}`)
+	st := Load()
+	if s := st.Get(); s.Delete || !s.Bytes {
+		t.Fatalf("%+v", s)
+	}
+	_ = st.Patch([]byte(`{"delete":true}`))
+	if !st.Get().Delete || Load().Get().Delete {
+		t.Fatal("deleting must be on until the program closes, and off after that")
+	}
+}
+
 func TestGate(t *testing.T) {
 	var g Gate
 	if !g.Enter() || g.Enter() {

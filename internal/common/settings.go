@@ -19,7 +19,7 @@ type Settings struct {
 	WithApp    bool   `json:"withApp"`
 	Verify     bool   `json:"verify"`
 	Restart    bool   `json:"restart"`
-	Delete     bool   `json:"delete"`
+	Delete     bool   `json:"delete"` // for the next installation only
 }
 
 // Store keeps the settings in memory and on disk.
@@ -54,6 +54,7 @@ func Load() *Store {
 		st.s.EpicFolder = old.Folder
 	}
 	_ = read("CarryOn", &st.s)
+	st.s.Delete = false // never carried over: a choice made once must not delete a package later
 	return st
 }
 

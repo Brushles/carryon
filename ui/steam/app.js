@@ -626,6 +626,7 @@ const ACT = {
   },
   async receive() {
     await post('api/receive', { sets: [...S.packs], library: S.library, restart: S.settings.restart, delete: S.settings.delete });
+    if (S.settings.delete) save({ delete: false }).catch(() => {}); // asked for once, not for good
     S.touchedPacks = false;
   },
   other: () => HUB.go(OTHER, 'receive'),
