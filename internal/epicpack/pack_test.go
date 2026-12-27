@@ -180,6 +180,18 @@ func TestRoundTripAcrossDrives(t *testing.T) {
 		if kept != "" {
 			t.Fatal("backup without a reason")
 		}
+		if !Present(ix, st.Game) {
+			t.Fatal("not recognised as complete")
+		}
+		notes, _ := filepath.Glob(filepath.Join(st.Game, ".egstore", "*.mancpn"))
+		if len(notes) == 0 {
+			t.Fatal("the launcher can't tell which product this is")
+		}
+		for _, n := range notes { // written on arrival, not part of the package
+			if _, err := os.Stat(filepath.Join(g.Dir, ".egstore", filepath.Base(n))); err != nil {
+				must(t, os.Remove(n))
+			}
+		}
 		same(t, g.Dir, filepath.Join(b, "Test Game"))
 		es, _ := os.ReadDir(b)
 		if len(es) != 2 { // the game and the launcher's data

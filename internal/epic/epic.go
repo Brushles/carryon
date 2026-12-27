@@ -38,6 +38,9 @@ type Install struct {
 	Kind string
 	Data string // v2: ...\com.epicgames.eglv2, v1: ...\EpicGamesLauncher\Data
 	Exe  string
+
+	Helper bool     // v1: the launcher keeps its records with the Epic Online Services helper
+	Other  *Install // a second launcher that is installed next to this one
 }
 
 // Record is one install in a launcher-neutral form. It is what travels in a package.
@@ -517,57 +520,89 @@ func (in Install) Register(recs []Record, dir, backup string) (err error) {
 		return ErrNoLauncher
 	}
 	store := filepath.Join(dir, ".egstore")
-	if !isFile(filepath.Join(store, recs[0].ID+".manifest")) {
+	manifest := findManifest(store, recs)
+	if manifest == "" {
 		return ErrNoManifest
 	}
+	have := in.records()
 	// A game that was installed here before keeps its own id.
 	known := map[string]string{}
-	for _, r := range in.records() {
+	for _, r := range have {
 		if SamePath(r.Dir, dir) {
 			known[r.App] = r.ID
 		}
 	}
-	var undo []func()
+	c := &change{}
 	defer func() {
 		if err != nil {
-			for i := len(undo) - 1; i >= 0; i-- {
-				undo[i]()
-			}
+			c.revert(0)
 		}
 	}()
 	ids := map[string]string{}
-	for _, r := range recs {
+	for i, r := range recs {
 		id := r.ID
-		if old := known[r.App]; old != "" && !strings.EqualFold(old, id) && ValidID(old) {
-			for _, ext := range []string{".manifest", ".mancpn"} {
-				from, to := filepath.Join(store, id+ext), filepath.Join(store, old+ext)
-				b, e := os.ReadFile(from)
-				if e != nil {
-					continue
-				}
-				was, e := os.ReadFile(to)
-				undo = append(undo, func() {
-					if e == nil {
-						_ = os.WriteFile(to, was, 0o644)
-					} else {
-						_ = os.Remove(to)
-					}
-				})
-				if err := os.WriteFile(to, b, 0o644); err != nil {
-					return err
-				}
-			}
+		if old := known[r.App]; ValidID(old) {
 			id = old
 		}
 		ids[r.ID] = id
+		from := filepath.Join(store, r.ID+".manifest")
+		if i == 0 {
+			from = manifest
+		}
+		to := filepath.Join(store, id+".manifest")
+		if !strings.EqualFold(from, to) {
+			if b, e := os.ReadFile(from); e == nil {
+				if err := c.write(to, b); err != nil {
+					return err
+				}
+			}
+		}
+		note := filepath.Join(store, id+".mancpn")
+		if isFile(to) && r.ItemID != "" && (id != r.ID || !isFile(note)) {
+			b, err := json.MarshalIndent(companion{0, r.App, r.ItemID, r.Namespace}, "", "\t")
+			if err != nil {
+				return err
+			}
+			if err := c.write(note, b); err != nil {
+				return err
+			}
+		}
 	}
+	old := stale(have, recs, ids, dir)
 	if in.Kind == V2 {
-		return in.appendRecords(recs, ids, dir, backup)
+		return in.appendRecords(recs, old, ids, dir, backup)
 	}
-	for _, r := range recs {
-		if err := in.writeItem(r, recs[0], ids[r.ID], dir, backup); err != nil {
+
+	revision := ""
+	if in.Helper || isDir(in.helperDir()) {
+		n := len(c.undo)
+		if revision, err = in.updateHelper(c, recs, old, ids, dir, backup); err != nil {
+			if in.Helper {
+				return err
+			}
+			c.revert(n) // this version of the launcher goes by the .item files
+			revision, err = "", nil
+		}
+	}
+	for _, r := range old {
+		p := filepath.Join(in.items(), r.ID+".item")
+		if b, e := os.ReadFile(p); e == nil {
+			if err := keep(backup, r.ID+".item", b); err != nil {
+				return err
+			}
+		}
+		if err := c.remove(p); err != nil {
 			return err
 		}
+	}
+	for _, r := range recs {
+		if err := in.writeItem(c, r, recs[0], ids[r.ID], dir, backup, revision); err != nil {
+			return err
+		}
+	}
+	n := len(c.undo)
+	if in.updateDat(c, recs, dir, backup) != nil { // the launcher rebuilds this list by itself
+		c.revert(n)
 	}
 	return nil
 }
@@ -625,28 +660,31 @@ func (r Record) line(dir, id, parent string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func (in Install) appendRecords(recs []Record, ids map[string]string, dir, backup string) error {
+func (in Install) appendRecords(recs, old []Record, ids map[string]string, dir, backup string) error {
 	if err := os.MkdirAll(in.Data, 0o755); err != nil { // the launcher was never started
 		return err
 	}
 	_, missing := os.Stat(in.log())
-	old, err := in.readLog()
+	was, err := in.readLog()
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	var b bytes.Buffer
-	if len(old) == 0 {
+	if len(was) == 0 {
 		b.WriteString(`{"version":1,"writtenAt":"` + stamp() + `","entries":0}` + "\n")
 	} else {
-		if err := keep(backup, "installations.jsonl", old); err != nil {
+		if err := keep(backup, "installations.jsonl", was); err != nil {
 			return err
 		}
 		if missing != nil {
-			b.Write(old)
+			b.Write(was)
 		}
-		if old[len(old)-1] != '\n' {
+		if was[len(was)-1] != '\n' {
 			b.WriteByte('\n')
 		}
+	}
+	for _, r := range old {
+		b.WriteString(`{"installationId":"` + r.ID + `","deleted":true,"writtenAt":"` + stamp() + `"}` + "\n")
 	}
 	for _, r := range recs {
 		parent := ""
@@ -674,7 +712,7 @@ func (in Install) appendRecords(recs []Record, ids map[string]string, dir, backu
 		if missing != nil {
 			_ = os.Remove(in.log())
 		} else {
-			_ = os.Truncate(in.log(), int64(len(old)))
+			_ = os.Truncate(in.log(), int64(len(was)))
 		}
 	}
 	return err
@@ -698,11 +736,11 @@ func keep(dir, name string, b []byte) error {
 }
 
 // writeItem registers a game with the old launcher.
-func (in Install) writeItem(r, base Record, id, dir, backup string) error {
+func (in Install) writeItem(c *change, r, base Record, id, dir, backup, revision string) error {
 	m := map[string]any{}
 	if len(r.Item) == 0 || json.Unmarshal(r.Item, &m) != nil || len(m) == 0 {
-		// The package comes from the new launcher: fill in what the old one expects and let it
-		// verify the game once, which completes the rest.
+		// The package comes from the new launcher: fill in what the old one expects. Every block of
+		// the package was checked, so the launcher needn't verify the files again.
 		m = map[string]any{
 			"FormatVersion": 0, "bIsApplication": true, "bIsExecutable": true, "bIsManaged": false,
 			"bRequiresAuth": true, "bAllowMultipleInstances": false, "bCanRunOffline": true, "bAllowUriCmdArgs": false,
@@ -711,9 +749,8 @@ func (in Install) writeItem(r, base Record, id, dir, backup string) error {
 			"HostInstallationGuid": "00000000000000000000000000000000", "PrereqIds": []string{}, "PrereqSHA1Hash": "",
 			"LastPrereqSucceededSHA1Hash": "", "TechnicalType": "games,applications", "VaultThumbnailUrl": "", "VaultTitleText": "",
 			"MainWindowProcessName": "", "ProcessNames": []string{}, "BackgroundProcessNames": []string{}, "OwnershipToken": "false",
-			"MandatoryAppFolderName": filepath.Base(dir), "DisplayName": r.Title, "InstallSize": r.Size,
+			"DisplayName": r.Title, "InstallSize": r.Size, "bNeedsValidation": false,
 		}
-		m["bNeedsValidation"] = true
 	}
 	at := strings.ReplaceAll(dir, "/", string(filepath.Separator))
 	for k, v := range map[string]any{
@@ -725,11 +762,14 @@ func (in Install) writeItem(r, base Record, id, dir, backup string) error {
 	} {
 		m[k] = v
 	}
+	// Paths of the computer the package comes from mean nothing here.
+	store := filepath.Join(at, ".egstore")
+	m["CompleteManifestPath"] = filepath.Join(store, id+".manifest")
+	m["PendingManifestPath"] = filepath.Join(store, "Pending", id+".manifest")
+	m["MandatoryAppFolderName"] = filepath.Base(dir)
+	m["EoshRevision"] = revision
 	b, err := json.MarshalIndent(m, "", "\t")
 	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(in.items(), 0o755); err != nil {
 		return err
 	}
 	to := filepath.Join(in.items(), id+".item")
@@ -738,7 +778,7 @@ func (in Install) writeItem(r, base Record, id, dir, backup string) error {
 			return err
 		}
 	}
-	return os.WriteFile(to, b, 0o644)
+	return c.write(to, b)
 }
 
 // Folders returns the places games are installed in: where the current ones are, the launcher's

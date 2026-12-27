@@ -461,7 +461,7 @@ function jobRender() {
   const j = S.job;
   if (!j) return;
   // The skeleton is rebuilt only when the stage changes; numbers are updated in place.
-  const key = [j.id, j.state, j.canSkip, j.current, j.part, j.drive, j.reason, j.canFree, j.restart, (j.manual || []).length, LANG, j.games.map(g => g.state + g.parts.length + g.size).join()].join('|');
+  const key = [j.id, j.state, j.canSkip, j.current, j.part, j.drive, j.reason, j.canFree, j.restart, (j.manual || []).length, (j.unowned || []).length, LANG, j.games.map(g => g.state + g.parts.length + g.size).join()].join('|');
   if (key !== shape) { shape = key; jobSkeleton(j); }
   jobNumbers(j);
 }
@@ -470,7 +470,7 @@ function jobSkeleton(j) {
   const g = j.games[j.current] || { appid: '0', name: '', parts: [] };
   const local = j.kind === 'send', src = heroSrc(g.set, g.appid, local);
   const where = j.drive ? `${j.label || T.noLabel} (${short(j.drive)})` : '';
-  const ended = !active(j), many = j.games.length > 1, clean = j.state === 'done' && !j.verdict?.list.length && !j.manual;
+  const ended = !active(j), many = j.games.length > 1, clean = j.state === 'done' && !j.verdict?.list.length && !j.manual && !j.unowned;
   const part = j.part > 1 || g.parts.length ? `, ${(T.partIn || T.part.toLocaleLowerCase(LANG))} ${j.part}` : '';
   const what = {
     preparing: T.preparing, paused: T.paused, finishing: j.reason === 'confirm' ? T.confirm : T.finishing, close: T.finishing, needDrive: T.waiting,
@@ -521,8 +521,10 @@ function ask(j) {
   if (j.kind === 'receive') {
     const kept = j.kept ? note('', 'info', `<p>${T.keptNote}</p>${j.kept.map(k => `<p class="detail">${esc(k)}</p>`).join('')}`) : '';
     if (j.manual) return note('warn', 'alert', `<h2>${T.manual}</h2><p>${T.manualHint}</p><ol class="steps"><li>${T.manual1}</li><li>${esc(T.manual2(folderOf(j.manual[0])))}</li><li>${T.manual3}</li></ol>${j.manual.map(m => `<p class="detail">${esc(m)}</p>`).join('')}`) + kept;
-    return note('good', 'check', `<p>${j.restart ? T.recvNoRestart : S.settings.restart ? T.recvNote : T.recvStart}</p>
-      ${j.restart ? `<div class="acts"><button class="btn blue" data-do="restart">${T.restartNow}</button></div>` : ''}`) + kept;
+    const lacks = j.unowned ? note('warn', 'alert', `<h2>${T.unowned}</h2><p>${T.unownedHint}</p>${j.unowned.map(n => `<p class="detail">${esc(n)}</p>`).join('')}`) : '';
+    if (lacks && !j.restart) return lacks + kept;
+    return lacks + note('good', 'check', `<p>${j.restart ? T.recvNoRestart : S.settings.restart ? T.recvNote : T.recvStart}</p>
+      ${j.restart ? `<div class="acts"><button class="btn blue" data-do="restart">${T.restartNow}</button></div>` : ''}${lacks ? '' : `<p>${T.unseen}</p>`}`) + kept;
   }
   const byDrive = new Map();
   for (const x of j.games) for (const p of x.parts) {

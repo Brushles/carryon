@@ -77,6 +77,7 @@ type Snapshot struct {
 	Library   string    `json:"library,omitempty"`
 	Kept      []string  `json:"kept,omitempty"`    // folders with replaced files that differed
 	Skipped   int       `json:"skipped,omitempty"` // links that were not copied
+	Unowned   []string  `json:"unowned,omitempty"` // games missing from the account's library
 	Manual    []string  `json:"manual,omitempty"`  // game folders the user has to point the launcher to
 
 	Verify       bool     `json:"verify,omitempty"`   // send: read the drive back afterwards
@@ -142,6 +143,7 @@ func (j *job) snapshot() Snapshot {
 	s.Recent = slices.Clone(j.s.Recent)
 	s.Kept = slices.Clone(j.s.Kept)
 	s.Manual = slices.Clone(j.s.Manual)
+	s.Unowned = slices.Clone(j.s.Unowned)
 	return s
 }
 
@@ -696,6 +698,7 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 	type item struct {
 		ix  *epicpack.Index
 		dir string // the game's folder
+		has bool   // its files are there already, only the launcher doesn't know
 	}
 	var items []item
 	need := map[string]int64{}
@@ -708,7 +711,7 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 		if err != nil {
 			return err
 		}
-		it := item{ix, filepath.Join(target, ix.InstallDir)}
+		it := item{ix: ix, dir: filepath.Join(target, ix.InstallDir)}
 		if g, ok := installed[ix.AppID]; ok { // it is updated where it is
 			it.dir = g.Dir
 		}
@@ -718,8 +721,16 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 			}
 			it.dir = filepath.Join(target, fmt.Sprintf("%s (%d)", ix.InstallDir, n))
 		}
+		for _, dir := range append([]string{it.dir}, elsewhere(e.Folders, ix.InstallDir)...) {
+			if id, ok := taken[strings.ToLower(dir)]; (!ok || id == ix.AppID) && epicpack.Present(ix, dir) {
+				it.dir, it.has = dir, true
+				break
+			}
+		}
 		taken[strings.ToLower(it.dir)] = ix.AppID
-		need[filepath.Dir(it.dir)] += ix.Size + int64(ix.FileCount)*4096
+		if !it.has {
+			need[filepath.Dir(it.dir)] += ix.Size + int64(ix.FileCount)*4096
+		}
 		items = append(items, it)
 		j.set(func(s *Snapshot) {
 			s.Games = append(s.Games, jobGame{AppID: ix.AppID, Set: ix.Set, Name: ix.Name, Size: ix.Size, State: "wait", Parts: []jobPart{}})
@@ -744,7 +755,9 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 	defer func() {
 		if err != nil {
 			for _, s := range staged {
-				s.Discard()
+				if s != nil {
+					s.Discard()
+				}
 			}
 		}
 	}()
@@ -753,6 +766,15 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 		j.used = nil
 		j.mu.Unlock()
 		j.set(func(s *Snapshot) { s.Current, s.Games[i].State, s.Library = i, "active", filepath.Dir(it.dir) })
+		if it.has {
+			j.set(func(s *Snapshot) {
+				s.Games[i].State = "done"
+				s.Done += it.ix.Size
+				s.Files += it.ix.FileCount
+			})
+			staged = append(staged, nil)
+			continue
+		}
 		h := j.hooks()
 		h.NextPart = func(ctx context.Context, part int, pos int64) (string, epicpack.Part, error) {
 			dir, p, err := j.waitPart(ctx, it.ix.Set, part, pos)
@@ -785,15 +807,25 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 		}
 	}
 	j.set(func(s *Snapshot) { s.State, s.Reason = stFinishing, "" })
+	var added []newGame
 	for i, st := range staged {
-		kept, err := st.Commit(func() error {
-			err := in.Register(items[i].ix.Records, st.Game, cacheDir("backup"))
+		it := items[i]
+		register := func() error {
+			added = append(added, newGame{it.ix.Records, it.dir})
+			err := register(in, it.ix.Records, it.dir)
 			if errors.Is(err, epic.ErrNoManifest) || errors.Is(err, epic.ErrNoLauncher) {
-				j.set(func(s *Snapshot) { s.Manual = append(s.Manual, st.Game) })
+				j.set(func(s *Snapshot) { s.Manual = append(s.Manual, it.dir) })
 				return nil // the files are good; the launcher picks them up when told where they are
 			}
 			return err
-		})
+		}
+		if st == nil {
+			if err := register(); err != nil {
+				return err
+			}
+			continue
+		}
+		kept, err := st.Commit(register)
 		if err != nil {
 			return err
 		}
@@ -801,6 +833,9 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 			j.set(func(s *Snapshot) { s.Kept = append(s.Kept, kept) })
 		}
 	}
+	a.mu.Lock()
+	a.added = added
+	a.mu.Unlock()
 	if req.Delete {
 		for _, f := range epicpack.Scan(roots()) {
 			if slices.Contains(req.Sets, f.Set) {
@@ -813,27 +848,73 @@ func (a *App) receive(j *job, req receiveRequest) (err error) {
 	} else if epic.Running() {
 		j.set(func(s *Snapshot) { s.Restart = true })
 	}
-	if restart && in.Kind == epic.V2 {
-		// The new launcher strikes out installs it doesn't like while it starts.
+	if restart {
+		// The launcher strikes out installs it doesn't like while it starts.
 		j.set(func(s *Snapshot) { s.Reason = "confirm" })
-		select {
-		case <-time.After(confirmFor):
-		case <-j.ctx.Done():
+		for t, until := time.Now(), time.Now().Add(confirmFor); time.Now().Before(until); {
+			select {
+			case <-time.After(min(confirmFor, 500*time.Millisecond)):
+			case <-j.ctx.Done():
+				return nil // the game is in place, only the check is cut short
+			}
+			if !epic.Running() && time.Since(t) < 2*confirmFor { // a slow start doesn't count
+				until = time.Now().Add(confirmFor)
+			}
 		}
-		for _, st := range staged {
-			if !in.Listed(st.Index.AppID, st.Game) {
+		for i := range items {
+			if !in.Listed(items[i].ix.AppID, items[i].dir) {
 				j.set(func(s *Snapshot) {
-					if !slices.Contains(s.Manual, st.Game) {
-						s.Manual = append(s.Manual, st.Game)
+					if !slices.Contains(s.Manual, items[i].dir) {
+						s.Manual = append(s.Manual, items[i].dir)
 					}
 				})
 			}
+		}
+	}
+	for _, it := range items {
+		if owned, known := in.Owned(it.ix.Records[0]); known && !owned {
+			j.set(func(s *Snapshot) { s.Unowned = append(s.Unowned, it.ix.Name) })
 		}
 	}
 	return nil
 }
 
 var confirmFor = 9 * time.Second
+
+// newGame is a game that was given to the launcher during this run of the program.
+type newGame struct {
+	recs []epic.Record
+	dir  string
+}
+
+func register(in epic.Install, recs []epic.Record, dir string) error {
+	err := in.Register(recs, dir, cacheDir("backup"))
+	if err == nil && in.Other != nil {
+		_ = in.Other.Register(recs, dir, cacheDir("backup"))
+	}
+	return err
+}
+
+// again repeats entries that the launcher dropped because it was running when they were written.
+func (a *App) again(in epic.Install) {
+	a.mu.Lock()
+	list := a.added
+	a.mu.Unlock()
+	for _, g := range list {
+		if !in.Listed(g.recs[0].App, g.dir) {
+			_ = register(in, g.recs, g.dir)
+		}
+	}
+}
+
+// elsewhere lists where else a game's folder may lie.
+func elsewhere(folders []string, name string) []string {
+	var out []string
+	for _, f := range folders {
+		out = append(out, filepath.Join(f, name))
+	}
+	return out
+}
 
 // verify: drives <-> files on this computer ------------------------------------
 
@@ -1017,6 +1098,7 @@ func (j *job) closeLauncher(e epicState) (bool, error) {
 			return false, err
 		}
 	}
+	epic.EndHelper(e.Install)
 	_, err := wait(time.Second)
 	return true, err
 }

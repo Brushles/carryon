@@ -208,6 +208,26 @@ func Unpack(ctx context.Context, ix *Index, game string, h Hooks) (st *Staging, 
 	return st, w.close()
 }
 
+// Present reports whether the game folder already holds everything from the package, unchanged
+// since it was unpacked. Then only the launcher has to be told about it.
+func Present(ix *Index, game string) bool {
+	if ix.Validate() != nil || !epicDir(game) {
+		return false
+	}
+	for _, f := range ix.Files {
+		st, err := os.Lstat(filepath.Join(game, filepath.FromSlash(f.Path)))
+		if err != nil || !st.Mode().IsRegular() || st.Size() != f.Size || st.ModTime().Unix() != f.Time {
+			return false
+		}
+	}
+	return true
+}
+
+func epicDir(p string) bool {
+	st, err := os.Stat(filepath.Join(p, ".egstore"))
+	return err == nil && st.IsDir()
+}
+
 func openPlain(path string) (io.ReadCloser, error) { return os.Open(path) }
 
 func readPart(ctx context.Context, dir string, p Part, pos int64, pl *pool, order, work chan *block,

@@ -71,6 +71,7 @@ addLanguage('zh-CN', '简体中文', (n, [one]) => one, {
     closeDownload: 'Epic 正在下载或更新', closeDownloadHint: '添加游戏需要关闭启动器，这会中断下载。重启后可以继续下载。你也可以等待下载完成，再自行关闭启动器。', closeNow: '立即关闭启动器',
     closing: '正在关闭 Epic Games Launcher', closingHint: '启动器关闭期间会将游戏添加到库中。', closeManual: '启动器没有关闭', closeManualHint: '请手动关闭：右键点击时钟旁的 Epic 图标，然后选择退出。', confirm: '正在确认 Epic 能否识别游戏',
     recvNote: 'Epic Games Launcher 正在重启。游戏将在库中显示为已安装。', recvNoRestart: '请重启 Epic Games Launcher，以便它识别游戏。', recvStart: '下次启动启动器时，游戏将出现在库中。', restartNow: '重启启动器',
+    unowned: "这款游戏还不在你的 Epic 游戏库中", unownedHint: "文件已在磁盘上，条目也已添加，但 Epic 只显示属于该账户的游戏。请在 Epic 商店找到该游戏，点击“获取”或购买，然后重启启动器。不需要重新下载。", unseen: "Epic 没有显示游戏？请确认它属于当前登录的账户。如果不属于，请先在 Epic 商店添加，再在这里重新安装一次该包，然后重启启动器。已有的文件不会重新复制。",
     manual: '告诉启动器游戏的位置', manualHint: '文件已在磁盘上，但 Epic 没有接受该游戏的条目。请在启动器中完成操作，无需重新下载：', manual1: '打开“库”，选择游戏并点击“安装”。', manual2: d => `安装位置选择 ${d}`, manual3: '启动器会检测到这些文件，只进行校验。',
     wrongFolder: 'Windows 不允许写入该文件夹',
     err: { game_busy: 'Epic 正在下载或更新该游戏，请等待完成。', no_folder: '没有可安装游戏的位置。请点击“编辑”选择文件夹。', permission: 'Windows 拒绝读取或写入文件。请关闭游戏和启动器后重试。如果仍然无效，请选择其他文件夹。' },

@@ -68,7 +68,7 @@ Do zbudowania wystarczy [Go](https://go.dev) 1.25 lub nowsze:
 
 ```
 go test ./...
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=2.0.4" -o CarryOn.exe .
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=2.0.5" -o CarryOn.exe .
 ```
 
 Format paczek opisują [steampack/format.go](internal/steampack/format.go) i [epicpack/format.go](internal/epicpack/format.go). Paczki z CarryOn 1.x i Epic Carry On 1.0 nadal działają.

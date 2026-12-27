@@ -33,6 +33,7 @@ type App struct {
 
 	mu     sync.Mutex
 	job    *job
+	added  []newGame // given to the launcher since the program started
 	jobSeq int
 	wake   map[chan struct{}]bool
 
@@ -210,6 +211,10 @@ func (a *App) Routes() http.Handler {
 					epic.Kill(in)
 				}
 				time.Sleep(300 * time.Millisecond)
+			}
+			if !epic.Running() {
+				epic.EndHelper(in)
+				a.again(in)
 			}
 			_ = epic.Start(in)
 		}()

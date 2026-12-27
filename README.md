@@ -68,7 +68,7 @@ All you need to build it is [Go](https://go.dev) 1.25 or newer:
 
 ```
 go test ./...
-go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=2.0.4" -o CarryOn.exe .
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=2.0.5" -o CarryOn.exe .
 ```
 
 The package formats are described in [steampack/format.go](internal/steampack/format.go) and [epicpack/format.go](internal/epicpack/format.go). Packages made with CarryOn 1.x and Epic Carry On 1.0 still work. To preview the interface on Linux or macOS, point `CARRYON_STEAM` at a Steam folder, `CARRYON_EPIC` at a folder with `installations.jsonl`, and `CARRYON_DRIVES` at a folder whose subfolders act as USB drives, then `go run .` and open the printed address.

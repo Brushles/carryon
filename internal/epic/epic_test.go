@@ -217,3 +217,99 @@ func TestOldLauncher(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 }
+
+// A package made with the new launcher has no .mancpn and no .item, and the other computer has the
+// old launcher with a leftover record of the same game in a folder that is gone.
+func TestNewPackageOnOldLauncher(t *testing.T) {
+	src, _ := setup(t, rec(idA, "Fortnite", "itemA", "ROOT/A", ""), rec(idC, "dlc", "itemD", "ROOT/A", `,"parentInstallationId":"`+idA+`"`))
+	recs := src.Games()[0].Records
+	root := t.TempDir()
+	in := Install{Kind: V1, Data: filepath.Join(root, "Epic", "EpicGamesLauncher", "Data"), Helper: true}
+	dir := filepath.Join(root, "Fortnite")
+	write(t, filepath.Join(dir, ".egstore", idA+".manifest"), "build")
+	write(t, filepath.Join(dir, ".egstore", idC+".manifest"), "addon")
+	gone, _ := json.Marshal(filepath.Join(root, "gone"))
+	write(t, filepath.Join(in.items(), idB+".item"), `{"InstallationGuid":"`+idB+`","AppName":"Fortnite","MainGameAppName":"Fortnite","InstallLocation":`+string(gone)+`}`)
+	write(t, filepath.Join(in.helperDir(), idB+".egi"), `{"v4":{}}`)
+	write(t, filepath.Join(in.helperDir(), "Revision.json"), `{"timestamp":1,"number":6}`)
+	write(t, in.datFile(), `{"InstallationList":[{"AppName":"Fortnite","InstallLocation":"x"},{"AppName":"Other","Extra":1}],"More":2}`)
+
+	backup := t.TempDir()
+	must(t, in.Register(recs, dir, backup))
+	for i := 0; i < 2; i++ { // doing it twice changes nothing
+		gs := in.Games()
+		if len(gs) != 1 || gs[0].Dir != dir || len(gs[0].Records) != 2 || len(in.records()) != 2 {
+			t.Fatalf("%+v", gs)
+		}
+		must(t, in.Register(recs, dir, backup))
+	}
+	var note companion
+	b, _ := os.ReadFile(filepath.Join(dir, ".egstore", idA+".mancpn"))
+	must(t, json.Unmarshal(b, &note))
+	if note != (companion{0, "Fortnite", "itemA", "ns"}) {
+		t.Fatal(note)
+	}
+	var dat struct {
+		InstallationList []map[string]any
+		More             int
+	}
+	b, _ = os.ReadFile(in.datFile())
+	must(t, json.Unmarshal(b, &dat))
+	if l := dat.InstallationList; len(l) != 3 || l[0]["Extra"] == nil || l[1]["InstallLocation"] != dir || l[1]["ItemId"] != "itemA" || dat.More != 2 {
+		t.Fatalf("%s", b)
+	}
+	if isFile(filepath.Join(in.helperDir(), idB+".egi")) {
+		t.Fatal("old helper record kept")
+	}
+	var egi struct{ V4 map[string]any }
+	b, _ = os.ReadFile(filepath.Join(in.helperDir(), idA+".egi"))
+	must(t, json.Unmarshal(b, &egi))
+	i, raw, err := readItem(filepath.Join(in.items(), idA+".item"))
+	must(t, err)
+	var item map[string]any
+	must(t, json.Unmarshal(raw, &item))
+	if egi.V4["dir"] != dir || egi.V4["state"] != "Installed" || egi.V4["revision"] != item["EoshRevision"] || len(item["EoshRevision"].(string)) != 32 || i.InstallLocation != dir {
+		t.Fatalf("%v %v", egi, item)
+	}
+}
+
+// When a record can't be written, everything goes back to how it was.
+func TestRegisterUndone(t *testing.T) {
+	src, _ := setup(t, rec(idA, "appA", "itemA", "ROOT/A", ""))
+	root := t.TempDir()
+	in := Install{Kind: V1, Data: filepath.Join(root, "Epic", "EpicGamesLauncher", "Data"), Helper: true}
+	dir := filepath.Join(root, "A")
+	write(t, filepath.Join(dir, ".egstore", idA+".manifest"), "build")
+	write(t, in.helperDir(), "a file is in the way")
+	if in.Register(src.Games()[0].Records, dir, "") == nil {
+		t.Fatal("no error")
+	}
+	if len(in.records()) != 0 || isFile(filepath.Join(dir, ".egstore", idA+".mancpn")) {
+		t.Fatal("traces left")
+	}
+}
+
+func TestStaleRecordInNewLauncher(t *testing.T) {
+	src, _ := setup(t, rec(idA, "appA", "itemA", "ROOT/A", ""))
+	dst, home := setup(t, rec(idB, "appA", "itemA", "ROOT/gone", ""), rec(idC, "dlc", "itemD", "ROOT/gone", `,"parentInstallationId":"`+idB+`"`))
+	dir := filepath.Join(home, "A")
+	write(t, filepath.Join(dir, ".egstore", idA+".manifest"), "x")
+	must(t, dst.Register(src.Games()[0].Records, dir, ""))
+	if r := dst.records(); len(r) != 1 || r[0].ID != idA || r[0].Dir != dir {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestOwned(t *testing.T) {
+	in, _ := setup(t)
+	if _, known := in.Owned(Record{ItemID: "x"}); known {
+		t.Fatal("known without a library")
+	}
+	write(t, filepath.Join(in.Data, "cache", "prod", "account", "z", "library-cache.json"), `{"items":[{"title":"B","appId":{"itemId":"itemB"}}]}`)
+	if owned, known := in.Owned(Record{ItemID: "itemB"}); !owned || !known {
+		t.Fatal("not found")
+	}
+	if owned, known := in.Owned(Record{ItemID: "x"}); owned || !known {
+		t.Fatal("found")
+	}
+}

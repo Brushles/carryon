@@ -34,4 +34,5 @@ func Close(Install) {
 	}
 }
 func Kill(Install)        { _ = os.Remove(mark(".running")) }
+func EndHelper(Install)   {}
 func Start(Install) error { return os.WriteFile(mark(".running"), nil, 0o644) }

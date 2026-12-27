@@ -28,7 +28,7 @@ func programData() string {
 // Find locates the launcher and its data.
 func Find() Install {
 	v2 := Install{Kind: V2, Data: filepath.Join(local(), "com.epicgames.eglv2"), Exe: filepath.Join(local(), `Epic Games\Launcher`, process)}
-	v1 := Install{Kind: V1, Data: filepath.Join(programData(), `Epic\EpicGamesLauncher\Data`)}
+	v1 := Install{Kind: V1, Data: dataFolder(), Helper: usesHelper()}
 	h := handler()
 	old := func(p string) bool { return strings.Contains(strings.ToLower(p), `\portal\binaries\`) }
 	if !isFile(v2.Exe) {
@@ -50,6 +50,9 @@ func Find() Install {
 	// Data can outlive its launcher, so an installed program counts for more than a folder.
 	switch {
 	case v2.Exe != "":
+		if v1.Exe != "" { // both are installed and either may be the one in use
+			v2.Other = &v1
+		}
 		return v2
 	case v1.Exe != "":
 		return v1
@@ -59,6 +62,36 @@ func Find() Install {
 		return v1
 	}
 	return Install{}
+}
+
+// dataFolder is where the old launcher keeps its data; it notes the place in the registry.
+func dataFolder() string {
+	for _, view := range []uint32{registry.WOW64_32KEY, registry.WOW64_64KEY} {
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Epic Games\EpicGamesLauncher`, registry.QUERY_VALUE|view)
+		if err != nil {
+			continue
+		}
+		s, _, err := k.GetStringValue("AppDataPath")
+		k.Close()
+		if s = filepath.Clean(s); err == nil && filepath.IsAbs(s) && isDir(s) {
+			return s
+		}
+	}
+	return filepath.Join(programData(), `Epic\EpicGamesLauncher\Data`)
+}
+
+// usesHelper reports whether the old launcher leaves its records to Epic Online Services.
+func usesHelper() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `SOFTWARE\Epic Games\EpicGamesLauncher`, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	if s, _, err := k.GetStringValue("LauncherUsingEOSH"); err == nil {
+		return strings.EqualFold(s, "true") || s == "1"
+	}
+	n, _, err := k.GetIntegerValue("LauncherUsingEOSH")
+	return err == nil && n != 0
 }
 
 // handler returns the program registered for com.epicgames.launcher:// links.
@@ -92,7 +125,9 @@ func DefaultFolder(in Install) string {
 	return filepath.Join(home, "Epic Games")
 }
 
-func pids() []uint32 {
+func pids() []uint32 { return named(process) }
+
+func named(name string) []uint32 {
 	var out []uint32
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
@@ -102,7 +137,7 @@ func pids() []uint32 {
 	var e windows.ProcessEntry32
 	e.Size = uint32(unsafe.Sizeof(e))
 	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
-		if strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), process) {
+		if strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), name) {
 			out = append(out, e.ProcessID)
 		}
 	}
@@ -173,8 +208,18 @@ func Close(Install) {
 }
 
 // Kill ends the launcher. It is used only when the user asked for it.
-func Kill(Install) {
-	for _, p := range pids() {
+func Kill(Install) { end(pids()) }
+
+// EndHelper ends the program that keeps the old launcher's records. It writes its own copy of
+// them when it closes in the usual way, which would undo a new entry. The launcher starts it again.
+func EndHelper(in Install) {
+	if (in.Kind == V1 && in.Helper) || (in.Other != nil && in.Other.Helper) {
+		end(named("EpicOnlineServicesUserHelper.exe"))
+	}
+}
+
+func end(ps []uint32) {
+	for _, p := range ps {
 		if h, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, p); err == nil {
 			_ = windows.TerminateProcess(h, 0)
 			windows.CloseHandle(h)
