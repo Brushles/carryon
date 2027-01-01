@@ -22,9 +22,9 @@ const COLOURS = {
   epic: ['#ffffff', '#26bbff', '#3a3a3e', '#101014', '#acacad'],
 };
 const SPREAD = 620, POP = 150, HOLD = 40; // milliseconds
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+// Windows reports "reduced motion" when its animation effects are off, which is common on slower
+// and tuned PCs. This one plays regardless: it is short, and only ever follows a click.
 function eat(frame, store, from) {
-  if (still.matches) return Promise.resolve();
   const w = innerWidth, h = innerHeight, side = Math.ceil(Math.max(w / 22, h / 14)), r = devicePixelRatio || 1;
   const reach = Math.hypot(Math.max(from.x, w - from.x), Math.max(from.y, h - from.y));
   const cells = [];
@@ -38,10 +38,11 @@ function eat(frame, store, from) {
   document.body.append(c);
   frame.style.clipPath = 'path("M0 0")';
   return new Promise(done => {
-    let start, eaten = -1;
+    let last, t = 0, eaten = -1;
     const ease = t => 1 - (1 - t) ** 3;
     const tick = now => {
-      const t = now - (start ??= now);
+      t += Math.min(50, now - (last ?? now)); // a slow computer shows fewer steps, but never skips it all
+      last = now;
       let hole = '', n = 0;
       g.clearRect(0, 0, w, h);
       for (const p of cells) {
@@ -76,7 +77,7 @@ window.shell = {
     a.className = 'leaving'; a.inert = true;
     page(store)?.shown(tab);
     b.className = 'on';
-    setTimeout(() => window.nativeTheme?.(store), still.matches ? 0 : 250);
+    setTimeout(() => window.nativeTheme?.(store), 250);
     await eat(b, store, from);
     a.className = ''; b.inert = false;
     b.contentWindow.focus();
